@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyDatabase } from '../src/prepare-db.js';
+import { classifyDatabase } from '../src/schema-classifier.js';
 
 const baseline = {
   tables: ['users', 'orders', 'businesses', 'menu_items'],
