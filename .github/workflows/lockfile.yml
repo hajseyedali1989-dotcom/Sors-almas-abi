@@ -63,7 +63,7 @@ jobs:
           docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 createdb -h localhost -U almas almas_restore
           docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v /tmp:/backup postgres:16 pg_restore --no-owner --dbname=postgres://almas:almas_test_password@localhost:5432/almas_restore /backup/almas-backup.dump
           test "$(docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql postgres://almas:almas_test_password@localhost:5432/almas_restore -Atc "SELECT value #>> '{}' FROM app_settings WHERE key='backup_restore_probe'")" = "verified"
-          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 pg_restore --list /tmp/almas-backup.dump >/dev/null
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v /tmp:/backup postgres:16 pg_restore --list /backup/almas-backup.dump >/dev/null
       - name: Commit verified lockfile
         run: |
           if git diff --quiet -- package-lock.json; then
