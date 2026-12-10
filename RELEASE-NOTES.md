@@ -91,3 +91,13 @@ This is an editable independent reconstruction, not a drop-in replacement for th
 - Added tests for real migration discovery, transaction ordering, rollback, and unknown history entries.
 - Added optional PostgreSQL integration tests for fresh schema setup and concurrent migration runs; they require an explicit disposable-database opt-in.
 - Verification: 48 unit/HTTP tests pass, 2 real-PostgreSQL integration tests are skipped without explicit database configuration, 8 HTTP smoke tests pass, and all JavaScript syntax checks pass.
+
+
+## 1.2.4 — verified CI and release status
+
+- Added a committed npm lockfile and reproducible `npm ci` installation.
+- GitHub Actions now verifies dependency audit, 54 unit/HTTP tests, syntax checks, 8 HTTP smoke tests and 2 PostgreSQL 16 integration tests.
+- Added a disposable PostgreSQL backup/restore rehearsal; a test record was restored into a separate database and verified.
+- Latest CI and lockfile/backup workflow runs on the review branch completed successfully.
+- Staging acceptance is still blocked: the separate BLU DIAMOND TEST environment has no active services, and the hosting workspace's free-plan resource limit prevented provisioning the isolated database/API. The production API was not used for mutating tests.
+- Production rollback rehearsal and data-parity approval remain outstanding. No production deployment or database change was made.
