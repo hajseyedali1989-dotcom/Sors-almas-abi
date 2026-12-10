@@ -5,7 +5,9 @@
     "dockerfilePath": "Dockerfile"
   },
   "deploy": {
-    "preDeployCommand": ["npm run db:migrate:rebuild"],
+    "preDeployCommand": [
+      "npm run db:prepare"
+    ],
     "startCommand": "node src/server.js",
     "healthcheckPath": "/ready",
     "healthcheckTimeout": 30,
