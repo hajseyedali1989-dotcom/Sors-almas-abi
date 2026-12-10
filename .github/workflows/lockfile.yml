@@ -1,4 +1,4 @@
-name: Generate dependency lockfile
+name: Lockfile, integration and backup verification
 
 on:
   push:
@@ -8,9 +8,23 @@ permissions:
   contents: write
 
 jobs:
-  lockfile:
+  verify-and-lock:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: almas
+          POSTGRES_PASSWORD: almas_test_password
+          POSTGRES_DB: almas_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U almas -d almas_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out review branch
         uses: actions/checkout@v4
@@ -21,9 +35,37 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate npm lockfile without running lifecycle scripts
+      - name: Generate npm lockfile without lifecycle scripts
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Commit lockfile
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+      - name: Run unit and HTTP tests
+        run: npm test
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run HTTP smoke tests
+        run: npm run test:smoke
+      - name: Run PostgreSQL integration tests
+        run: npm run test:postgres
+        env:
+          DATABASE_URL: postgres://almas:almas_test_password@localhost:5432/almas_test
+          ALMAS_ALLOW_DISPOSABLE_DB_TESTS: "1"
+      - name: Verify database backup and restore
+        env:
+          PGPASSWORD: almas_test_password
+          DATABASE_URL: postgres://almas:almas_test_password@localhost:5432/almas_test
+        run: |
+          npm run db:prepare
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO app_settings (key, value) VALUES ('backup_restore_probe', 'verified') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+          pg_dump --format=custom --no-owner "$DATABASE_URL" --file=/tmp/almas-backup.dump
+          createdb -h localhost -U almas almas_restore
+          pg_restore --no-owner --dbname=postgres://almas:almas_test_password@localhost:5432/almas_restore /tmp/almas-backup.dump
+          test "$(psql postgres://almas:almas_test_password@localhost:5432/almas_restore -Atc "SELECT value FROM app_settings WHERE key='backup_restore_probe'")" = "verified"
+          psql postgres://almas:almas_test_password@localhost:5432/almas_restore -v ON_ERROR_STOP=1 -c "DROP TABLE app_settings"
+          pg_restore --list /tmp/almas-backup.dump >/dev/null
+      - name: Commit verified lockfile
         run: |
           if git diff --quiet -- package-lock.json; then
             echo "Lockfile is already current."
