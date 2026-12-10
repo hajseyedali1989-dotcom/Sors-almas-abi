@@ -11,12 +11,12 @@ export async function prepareDatabase(client, { schemaPath = join(ROOT, 'db', 's
     "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'"
   );
   const columnResult = await client.query(
-    "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('users', 'orders')"
+    "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('users', 'orders', 'businesses')"
   );
   const roleResult = await client.query(
     "SELECT e.enumlabel FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE t.typname = 'user_role' AND n.nspname = current_schema()"
   );
-  const columns = { users: [], orders: [] };
+  const columns = { users: [], orders: [], businesses: [] };
   for (const row of columnResult.rows) columns[row.table_name].push(row.column_name);
   const state = classifyDatabase({
     tables: tableResult.rows.map(row => row.table_name),
