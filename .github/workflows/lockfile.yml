@@ -59,7 +59,7 @@ jobs:
         run: |
           npm run db:prepare
           docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO app_settings (key, value) VALUES ('backup_restore_probe', to_jsonb('verified'::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 pg_dump --format=custom --no-owner "$DATABASE_URL" --file=/tmp/almas-backup.dump
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD"  -v /tmp:/backup postgres:16 pg_dump --format=custom --no-owner "$DATABASE_URL" --file=/backup/almas-backup.dump
           docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 createdb -h localhost -U almas almas_restore
           docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v /tmp:/backup postgres:16 pg_restore --no-owner --dbname=postgres://almas:almas_test_password@localhost:5432/almas_restore /backup/almas-backup.dump
           test "$(docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql postgres://almas:almas_test_password@localhost:5432/almas_restore -Atc "SELECT value #>> '{}' FROM app_settings WHERE key='backup_restore_probe'")" = "verified"
