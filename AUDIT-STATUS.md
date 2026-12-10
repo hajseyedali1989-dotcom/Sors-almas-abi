@@ -2,36 +2,38 @@
 
 ## Current repository state
 
-- The application is an independent reconstruction; the unavailable original source and its production data have not been recovered.
-- Release work is being prepared on `fix/safe-database-bootstrap` and reviewed in pull request #1. The default branch `main` has not been changed by that pull request.
-- The database preparation code and its tests have not yet been executed in this session against a real PostgreSQL server.
-- No production deployment or data migration has been performed.
+- This is an independent reconstruction; the unavailable original source and its production data have not been recovered.
+- Release work is on `fix/safe-database-bootstrap`, reviewed in pull request #1. The default branch `main` has not been changed by this pull request.
+- No production deployment or production data migration has been performed.
 
 ## Work in the review branch
 
-- Adds a guarded database preparation entry point. A completely empty schema receives `db/schema.sql`; an unrelated, partial, or unsupported non-empty schema is rejected before migration DDL is applied.
-- Adds schema classification unit tests.
-- The migration runner discovers the four numbered SQL migrations, checksums each migration, serializes concurrent runs with an advisory lock, and records each migration in the same transaction as its SQL.
-- Adds a GitHub Actions workflow to run the Node test suite, syntax checks, HTTP smoke tests, and disposable PostgreSQL integration tests on pull requests and pushes.
-- The Railway deployment configuration is intentionally not part of this GitHub-focused change set.
+- Adds a guarded database preparation entry point. A completely empty schema receives `db/schema.sql`; unrelated, partial, or unsupported non-empty schemas are rejected before migration DDL is applied.
+- Adds schema classification unit tests and PostgreSQL integration coverage for fresh and supported prior schemas, including concurrent/repeated preparation.
+- Adds GitHub Actions for dependency audit, unit tests, syntax checks, HTTP smoke tests, and disposable PostgreSQL integration tests.
+- The existing deployment configuration is unchanged.
 
-## Validation evidence
+## Automated validation — passed
 
-- No test command has been executed by the current assistant session. Any earlier pass counts recorded in repository notes are historical notes and have not been independently reproduced here.
-- GitHub currently reports no workflow runs or commit status checks for the review-branch head.
-- The GitHub Actions workflow added in this branch must run successfully before the pull request is considered ready.
-- PostgreSQL integration tests use a disposable schema and require explicit opt-in with `ALMAS_ALLOW_DISPOSABLE_DB_TESTS=1`.
+GitHub Actions passed on current PR head `915b8791037d6ae1f2d8d33fca7a5aacfa1a39c7`:
 
-## Release blockers
+- `npm test`: 54 passed, 0 failed; 2 PostgreSQL tests are skipped in this phase and run separately.
+- `npm run check`: passed.
+- `npm run test:smoke`: 8 passed, 0 failed.
+- `npm run test:postgres`: 2 passed, 0 failed against disposable PostgreSQL 16. The tests cover guarded fresh-schema initialization and concurrent upgrade of a supported prior schema.
+- `npm audit --omit=dev`: 0 production dependency vulnerabilities reported.
 
-1. A successful GitHub Actions run is required.
-2. A reviewed dependency lockfile and dependency vulnerability review are required.
-3. Fresh-schema installation and upgrade migrations must pass against a disposable PostgreSQL instance.
-4. The app needs an actual staging environment and end-to-end checks for authentication, role boundaries, orders, manual payments/refunds, support, courier workflows, and admin operations.
-5. Backup restoration and rollback must be rehearsed before any production data is touched.
-6. Product owner decisions are still needed for real payment gateway, messaging, map provider, media uploads, currency/fees, and operational delivery policies.
-7. Data parity with the unavailable original system cannot be claimed without source access and approved migration mappings.
+These are automated CI results. They do not establish production readiness.
+
+## Remaining release blockers
+
+1. Commit a reviewed dependency lockfile so builds are reproducible.
+2. Complete end-to-end acceptance in a real staging environment.
+3. Rehearse backup restoration and rollback.
+4. Review production secrets, environment configuration, operational support, and monitoring.
+5. Approve data migration mapping and parity checks. The unavailable original source prevents any claim of parity with the former application.
+6. Finalize real payment, messaging, map, media, currency/fees, and delivery-policy requirements before enabling those services.
 
 ## Release decision
 
-**Not approved for production release.** Keep production and the default branch untouched until all automated and staging gates pass and the owner approves the release.
+**Not approved for production release yet.** Automated checks pass, but staging acceptance, a committed lockfile, backup/restore rehearsal, and an owner-approved rollback plan remain mandatory. Production remains untouched.
