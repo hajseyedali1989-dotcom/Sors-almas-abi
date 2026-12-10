@@ -7,6 +7,7 @@ const baseline = {
   columns: {
     users: ['id', 'email', 'password_hash', 'full_name', 'role', 'is_active', 'token_version'],
     orders: ['id', 'customer_id', 'business_id', 'status', 'total_amount', 'delivery_address', 'created_at', 'updated_at'],
+    businesses: ['id', 'owner_id', 'name', 'address', 'status', 'created_at', 'updated_at'],
   },
   roleLabels: ['admin', 'customer', 'restaurant', 'courier'],
 };
