@@ -12,7 +12,7 @@ This is a release gate. Passing CI does not by itself approve production release
 - [x] `npm run test:smoke`: 8 passed.
 - [x] `npm run test:postgres`: 2 passed against disposable PostgreSQL 16.
 - [x] Backup/restore rehearsal passed against a separate disposable PostgreSQL 16 database.
-- [ ] Fresh CI must pass on the latest documentation-updated PR head before merge.
+- [x] Fresh CI passed on PR head `dc14c08ccdece4296b453ef488797cf64fd4dd23` (run #42); the lockfile/backup workflow also passed.
 
 ## Database validation
 
