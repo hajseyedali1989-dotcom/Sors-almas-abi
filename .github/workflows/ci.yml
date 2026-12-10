@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "fix/**", "feat/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: almas
+          POSTGRES_PASSWORD: almas_test_password
+          POSTGRES_DB: almas_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U almas -d almas_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+      - name: Run unit and HTTP tests
+        run: npm test
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run HTTP smoke tests
+        run: npm run test:smoke
+      - name: Run PostgreSQL integration tests
+        run: npm run test:postgres
+        env:
+          DATABASE_URL: postgres://almas:almas_test_password@localhost:5432/almas_test
+          ALMAS_ALLOW_DISPOSABLE_DB_TESTS: "1"

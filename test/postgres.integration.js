@@ -1,23 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 const databaseUrl = process.env.DATABASE_URL;
 const integrationEnabled = Boolean(databaseUrl && process.env.ALMAS_ALLOW_DISPOSABLE_DB_TESTS === '1');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let pool = null;
-let applyMigrations = null;
+let prepareDatabase = null;
 if (integrationEnabled) {
-  const [{ default: pg }, migrate] = await Promise.all([import('pg'), import('../src/migrate.js')]);
+  const [{ default: pg }, preparation] = await Promise.all([
+    import('pg'),
+    import('../src/prepare-db.js'),
+  ]);
   pool = new pg.Pool({
     connectionString: databaseUrl,
     max: 3,
     connectionTimeoutMillis: 8000,
     statement_timeout: 20000,
   });
-  applyMigrations = migrate.applyMigrations;
+  prepareDatabase = preparation.prepareDatabase;
 }
 
 async function withIsolatedSchema(run) {
@@ -26,7 +29,7 @@ async function withIsolatedSchema(run) {
   try {
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET search_path TO "${schema}"`);
-    await run(client);
+    await run(client, schema);
   } finally {
     try { await client.query('SET search_path TO public'); } catch {}
     try { await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); } finally {
@@ -35,13 +38,15 @@ async function withIsolatedSchema(run) {
   }
 }
 
-test('PostgreSQL integration: fresh schema installs and exposes all readiness tables', {
+test('PostgreSQL integration: guarded preparation initializes a fresh schema and applies migrations', {
   skip: !integrationEnabled && 'Set DATABASE_URL and ALMAS_ALLOW_DISPOSABLE_DB_TESTS=1 for a disposable PostgreSQL database',
 }, async () => {
   await withIsolatedSchema(async client => {
-    const schemaSql = await readFile(join(root, 'db', 'schema.sql'), 'utf8');
-    await client.query(schemaSql);
-    const result = await client.query(`
+    const result = await prepareDatabase(client);
+    assert.equal(result.schema, 'fresh');
+    assert.equal(result.discovered, 5);
+    assert.equal(result.applied, 5);
+    const tables = await client.query(`
       SELECT to_regclass('users') users,
              to_regclass('businesses') businesses,
              to_regclass('menu_items') menu_items,
@@ -54,40 +59,68 @@ test('PostgreSQL integration: fresh schema installs and exposes all readiness ta
              to_regclass('payment_submissions') payment_submissions,
              to_regclass('support_tickets') support_tickets,
              to_regclass('support_messages') support_messages,
-             to_regclass('audit_logs') audit_logs
+             to_regclass('audit_logs') audit_logs,
+             to_regclass('almas_abi_schema_migrations') migration_history
     `);
-    assert.ok(Object.values(result.rows[0]).every(Boolean));
+    assert.ok(Object.values(tables.rows[0]).every(Boolean));
   });
 });
 
-test('PostgreSQL integration: migrations 001–004 upgrade the supported prior schema and are repeatable', {
+test('PostgreSQL integration: guarded preparation upgrades a supported prior schema and is concurrency-safe', {
   skip: !integrationEnabled && 'Set DATABASE_URL and ALMAS_ALLOW_DISPOSABLE_DB_TESTS=1 for a disposable PostgreSQL database',
 }, async () => {
-  await withIsolatedSchema(async client => {
+  await withIsolatedSchema(async (client, schema) => {
     await client.query(`
       CREATE TYPE user_role AS ENUM ('admin','customer','restaurant','courier');
-      CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+      CREATE TABLE users (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        email text UNIQUE NOT NULL,
+        password_hash text NOT NULL,
+        full_name text NOT NULL,
+        role user_role NOT NULL DEFAULT 'customer',
+        is_active boolean NOT NULL DEFAULT true,
+        token_version integer NOT NULL DEFAULT 0,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE businesses (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        owner_id uuid NOT NULL REFERENCES users(id),
+        name text NOT NULL,
+        description text NOT NULL DEFAULT '',
+        address text NOT NULL,
+        phone text NOT NULL DEFAULT '',
+        status text NOT NULL DEFAULT 'pending',
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE TABLE orders (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        customer_id uuid NOT NULL,
+        business_id uuid NOT NULL,
         status text NOT NULL DEFAULT 'placed',
+        total_amount numeric(14,2) NOT NULL DEFAULT 0,
+        delivery_address text NOT NULL DEFAULT '',
+        created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now()
       );
     `);
 
     const secondClient = await pool.connect();
     try {
-      const currentSchema = await client.query('SELECT current_schema() AS name');
-      await secondClient.query(`SET search_path TO \"${currentSchema.rows[0].name}\", public`);
+      await secondClient.query(`SET search_path TO "${schema}", public`);
       const [first, second] = await Promise.all([
-        applyMigrations(client),
-        applyMigrations(secondClient),
+        prepareDatabase(client),
+        prepareDatabase(secondClient),
       ]);
-      assert.equal(first.discovered, 4);
-      assert.equal(first.applied + second.applied, 4);
-      assert.equal(first.skipped + second.skipped, 4);
+      assert.equal(first.schema, 'existing');
+      assert.equal(second.schema, 'existing');
+      assert.equal(first.discovered, 5);
+      assert.equal(first.applied + second.applied, 5);
+      assert.equal(first.skipped + second.skipped, 5);
 
       const history = await client.query('SELECT name, checksum FROM almas_abi_schema_migrations ORDER BY name');
-      assert.equal(history.rowCount, 4);
+      assert.equal(history.rowCount, 5);
       assert.ok(history.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum.trim())));
       const checks = await client.query(`
         SELECT to_regclass('app_settings') app_settings,
@@ -96,6 +129,11 @@ test('PostgreSQL integration: migrations 001–004 upgrade the supported prior s
                to_regclass('support_messages') support_messages
       `);
       assert.ok(Object.values(checks.rows[0]).every(Boolean));
+      const roleLabels = await client.query(`
+        SELECT enumlabel FROM pg_enum
+        WHERE enumtypid = 'user_role'::regtype
+      `);
+      assert.ok(roleLabels.rows.some(row => row.enumlabel === 'support'));
     } finally {
       secondClient.release();
     }

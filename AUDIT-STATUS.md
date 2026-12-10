@@ -1,31 +1,47 @@
-# ALMAS ABI 1.2.4 — Technical review status
+# ALMAS ABI 1.2.4 — technical release status
 
-## Verified in this workspace
+## Repository state
 
-- `npm test`: 48 passed, 0 failed, 2 PostgreSQL integration tests skipped because `DATABASE_URL` is not configured. Tests include business rules, schema/source checks, migration-runner behavior with a fake client, and HTTP smoke tests using stubbed database/package adapters.
-- `npm run check`: all JavaScript syntax checks passed, including the new migration runner.
-- `npm run test:smoke`: 8 HTTP smoke tests passed.
-- Added `npm run test:postgres` for actual PostgreSQL fresh-schema and concurrent migration checks; it requires a disposable database plus explicit `ALMAS_ALLOW_DISPOSABLE_DB_TESTS=1` opt-in, and has not been run in this workspace.
-- The migration runner now discovers all four shipped migrations, including those with leading SQL comments; the prior runner incorrectly rejected migrations 002–004. It serializes runs with a 64-bit PostgreSQL advisory lock, commits each migration and its SHA-256 checksum record atomically, rolls back on failure, skips completed migrations, and rejects changed or unknown migration history.
-- JSON request parsing enforces a 1 MB byte limit, accepts only JSON objects, and malformed percent-encoded static paths return 400.
-- Role changes and account activation/deactivation increment `token_version`, revoking previously issued sessions.
-- Bootstrap administrator input validates email, display name and bcrypt UTF-8 password byte limits.
-- JWT signing and verification explicitly restrict HS256; example and repeated-character secrets are rejected.
-- Canceled orders with confirmed card-transfer payment enter a manual refund queue; a refund can only be marked complete with a recorded transfer reference.
-- Direct dependency versions are pinned to `bcryptjs 3.0.3`, `pg 8.23.1`, and `jsonwebtoken 9.0.3`.
+- This is an independent reconstruction. The unavailable original source and its production data have not been recovered.
+- Release work is isolated on `fix/safe-database-bootstrap`, reviewed in draft pull request #1. The default branch `main` remains unchanged by this work.
+- No production deployment or production database migration has been performed.
+- The supplied `blu-diamond-api-production.up.railway.app` address is the live production API and is not used for mutating acceptance tests.
 
-## Release blockers / not verified
+## Verified in GitHub Actions
 
-- `npm install --package-lock-only` was retried and failed with `EAI_AGAIN` resolving `registry.npmjs.org`; dependencies could not be installed, a lockfile could not be generated, and transitive dependency audit/runtime boot was not completed.
-- PostgreSQL client/server and Docker are unavailable in this workspace. Fresh schema installation and migrations 001–004 have not been executed against a real PostgreSQL instance.
-- The Railway `BLU DIAMOND TEST` environment was inspected and currently contains no services, volumes, or database; it cannot host staging acceptance in its present state.
-- HTTP smoke tests use stub adapters and do not substitute for real PostgreSQL integration or authentication tests.
-- No staging deployment, end-to-end test with a real database, or backup/restore rehearsal was performed.
-- Existing order payment states must be reconciled against actual payment records before old in-flight orders are processed. Migrations do not mark legacy orders paid automatically.
-- Migrations are intended only for the documented ALMAS ABI reconstruction schema family, not an unknown/production schema.
-- No data import/parity comparison against the unavailable original application source was possible.
-- Online gateway, SMS/push provider, live map SDK, media upload, native mobile apps, automatic seller payouts and geographic delivery zones remain outside this build.
+On review-branch commit `dc14c08ccdece4296b453ef488797cf64fd4dd23`, the latest CI run #42 and the lockfile/integration/backup workflow both completed successfully:
 
-## Deployment decision
+- `package-lock.json` committed; `npm ci` passed.
+- `npm audit --omit=dev`: zero production dependency vulnerabilities.
+- `npm test`: 54 passed, 0 failed; two PostgreSQL integration tests run in a separate job.
+- `npm run check`: passed.
+- `npm run test:smoke`: 8 passed, 0 failed.
+- `npm run test:postgres`: 2 passed, 0 failed against disposable PostgreSQL 16.
+- Backup/restore rehearsal passed against disposable PostgreSQL 16. A test record was dumped, restored into a separate database and verified.
 
-**Not release-approved. Do not deploy this build over production.** A reviewed dependency lockfile, real disposable PostgreSQL migration/integration tests, staging deployment, backup/restore rehearsal, data-parity review, and owner-approved rollback plan remain mandatory. Production remains untouched.
+The exact latest PR head has a green CI run: locked dependency installation, production dependency audit, unit/HTTP tests, syntax checks, smoke tests and PostgreSQL integration all passed. The lockfile workflow also passed its disposable backup/restore verification.
+
+## Feature coverage
+
+The documented reconstruction includes role-based registration/login, customer/seller/courier/support/admin workflows, business and menu management, server-side order pricing, manual card-transfer payment review, manual refund queue, courier assignment/location updates, support tickets/private notes, ad moderation and admin reporting.
+
+Not implemented or not connected to real providers: online payment gateway, SMS/push notifications, live interactive maps, media uploads, native mobile apps, automatic seller payouts, and geographic-zone management. Seller settlement remains manual. These are not to be advertised as release-ready features.
+
+## Staging status
+
+- A separate Railway project named `BLU DIAMOND TEST` and a `testing` environment exist, but the environment currently has no active deployed services.
+- Attempting to provision the isolated PostgreSQL/API in that project was blocked by the workspace's Free-plan resource limit. No staging URL was created.
+- Do not test registration, payments, or other mutating workflows against the production API.
+- No production variables, services, database, or deployments were changed.
+
+## Remaining release blockers
+
+1. Obtain sufficient hosting resources or another isolated staging host, then provision a separate disposable PostgreSQL database and deploy this review branch.
+2. Complete end-to-end acceptance in staging: registration/login/logout, roles, business/menu, orders, manual payments/refunds, courier workflow, support, ads, health and readiness.
+3. Rehearse a production rollback plan with the owner. The disposable backup/restore CI rehearsal is not a production rollback rehearsal.
+4. Review production secrets, environment configuration, monitoring and operational support.
+5. Approve migration mapping and data parity. No parity with the unavailable original source/data can be claimed without evidence.
+
+## Release decision
+
+**Not approved for production release yet.** Reproducible dependencies, automated tests, PostgreSQL integration and disposable backup/restore are verified on the latest green PR head. Real staging acceptance and a production rollback plan remain mandatory. Keep the pull request in draft and do not deploy to production until these gates and owner approval are complete.
