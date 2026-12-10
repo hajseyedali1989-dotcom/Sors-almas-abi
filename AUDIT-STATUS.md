@@ -9,7 +9,7 @@
 
 ## Verified in GitHub Actions
 
-On review-branch commit `1bb81c9e45a3a105446240960a3f80fb604ba32c`, both CI and the lockfile/integration/backup workflow completed successfully:
+On review-branch commit `dc14c08ccdece4296b453ef488797cf64fd4dd23`, the latest CI run #42 and the lockfile/integration/backup workflow both completed successfully:
 
 - `package-lock.json` committed; `npm ci` passed.
 - `npm audit --omit=dev`: zero production dependency vulnerabilities.
@@ -19,7 +19,7 @@ On review-branch commit `1bb81c9e45a3a105446240960a3f80fb604ba32c`, both CI and 
 - `npm run test:postgres`: 2 passed, 0 failed against disposable PostgreSQL 16.
 - Backup/restore rehearsal passed against disposable PostgreSQL 16. A test record was dumped, restored into a separate database and verified.
 
-Additional documentation commits have been pushed after that successful validation. GitHub Actions is rerunning against the newest head; the final head must also be green before merging.
+The exact latest PR head has a green CI run: locked dependency installation, production dependency audit, unit/HTTP tests, syntax checks, smoke tests and PostgreSQL integration all passed. The lockfile workflow also passed its disposable backup/restore verification.
 
 ## Feature coverage
 
@@ -44,4 +44,4 @@ Not implemented or not connected to real providers: online payment gateway, SMS/
 
 ## Release decision
 
-**Not approved for production release yet.** Reproducible dependencies, automated tests, PostgreSQL integration and disposable backup/restore are verified on the last fully green PR head. The newest documentation commits are undergoing a fresh CI run. Real staging acceptance and a production rollback plan remain mandatory. Keep the pull request in draft and do not deploy to production until these gates and owner approval are complete.
+**Not approved for production release yet.** Reproducible dependencies, automated tests, PostgreSQL integration and disposable backup/restore are verified on the latest green PR head. Real staging acceptance and a production rollback plan remain mandatory. Keep the pull request in draft and do not deploy to production until these gates and owner approval are complete.
