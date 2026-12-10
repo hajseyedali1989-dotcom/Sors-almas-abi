@@ -1,30 +1,45 @@
-# ALMAS ABI — staging and release gate
+# ALMAS ABI — staging and release checklist
 
-This reconstruction is not approved for production replacement. The checklist below is a mandatory gate, not a claim that these steps have already passed.
+This checklist is a release gate, not a claim that the steps have already passed.
 
-## Before staging
+## Repository and build
 
-1. Provision a disposable PostgreSQL database on the same major version intended for production.
-2. Verify `npm run db:prepare` classifies an empty database as fresh, installs `db/schema.sql`, and then applies migrations 001–004. Verify a matching prior ALMAS ABI schema receives only additive migrations. Verify unknown, partial and unrelated non-empty schemas are refused before any DDL runs.
-2. Confirm the database is empty if validating `db/schema.sql`, or confirm its schema fingerprint matches the documented ALMAS ABI reconstruction 1.1.1 family before running migrations 001–004.
-3. Take a database backup and verify that the backup file is non-empty and readable before applying any migration.
-4. Install dependencies from a reviewed lockfile. A lockfile is currently absent because npm registry DNS resolution failed in the review environment; do not treat `npm install` as a reproducible build until that is resolved.
-5. Confirm the migration runner discovers migrations 001–004 (including files with leading comments), records checksums atomically with each migration, and serializes concurrent runs with a 64-bit PostgreSQL advisory lock.
-6. Set a unique random `JWT_SECRET` (at least 32 bytes), `DATABASE_URL`, TLS settings as required, and bootstrap credentials. Do not enable paid SMS or an online payment gateway for this stage.
+- [ ] Pull request reviewed; no unrelated deployment-platform configuration changes.
+- [ ] GitHub Actions passes on the exact pull-request head.
+- [ ] Dependencies install reproducibly from a committed, reviewed lockfile.
+- [ ] Dependency vulnerability review completed.
+- [ ] `npm test`, `npm run check`, and `npm run test:smoke` pass.
 
-## Staging verification
+## Database validation
 
-- Run `npm test`, `npm run check`, and `npm run test:smoke`.
-- Apply the schema to a fresh disposable database, then separately test migrations 001–004 against a disposable copy of a matching prior reconstruction schema.
-- Test register/login/logout, role changes and session revocation, account disable/reactivate, last-admin protection, business moderation, menu availability, order pricing, card-transfer submission/review, payment gating, courier assignment/status changes, cancellation penalty, manual refund queue, support assignment/internal notes/escalation, ads moderation, and audit records.
-- Verify ownership boundaries with at least two customers, two support agents, two sellers and two couriers.
-- Verify backup restore into a second disposable database and compare critical row counts and constraints.
-- Verify `/health` and `/ready` against the real staging service and database.
+- [ ] Use a disposable PostgreSQL database on the intended major version.
+- [ ] Verify a truly empty schema is initialized by `db/schema.sql`.
+- [ ] Verify migrations 001–004 upgrade a disposable copy of the documented prior ALMAS ABI schema.
+- [ ] Verify concurrent migration attempts serialize and a repeated run is idempotent.
+- [ ] Verify unrelated, partial, and unsupported schemas are rejected without applying migration DDL.
+- [ ] Verify checksums detect any modification to an already-applied migration.
+- [ ] Verify backup restoration into a separate disposable database.
 
-## Production gate
+## Application acceptance
 
-Production must remain untouched until all staging checks pass, data parity/migration mapping is approved, an operator has a tested rollback, and the owner explicitly approves the release. Do not run the reconstruction migrations against an unknown or existing production schema. Do not overwrite the existing Railway service source as a shortcut.
+- [ ] Register, login, logout, session revocation, and account disable/reactivate.
+- [ ] Role-based access and last-active-admin protection.
+- [ ] Business registration, moderation, menu and stock management.
+- [ ] Server-side order pricing, fees, commission, and order state transitions.
+- [ ] Manual transfer submission/review and payment gating.
+- [ ] Courier assignment, location authorization, cancellation penalty.
+- [ ] Manual refund workflow for confirmed paid orders.
+- [ ] Support ticket assignment, private notes, escalation, and ownership boundaries.
+- [ ] Advertisement moderation and audit trail.
+- [ ] Health/readiness checks and graceful shutdown.
+- [ ] End-to-end tests against a real staging database.
 
-## Rollback principle
+## Production approval
 
-Prefer rolling back the application image/revision first when the database schema remains backward-compatible. For any schema migration, take a pre-migration backup and rehearse restoration before production. Do not attempt ad-hoc reverse SQL for destructive data changes; restore to a separate database and validate it before switching traffic. Preserve the previous Railway deployment and database backup until post-release acceptance is complete.
+- [ ] Staging acceptance signed off.
+- [ ] Data migration mapping and parity checks approved; no legacy payment is assumed paid without evidence.
+- [ ] Backup and rollback plan rehearsed.
+- [ ] Secrets and production environment variables reviewed.
+- [ ] Owner explicitly approves the production release.
+
+Do not apply reconstruction migrations to an unknown database. Do not claim production readiness based only on unit tests or a successful build.
