@@ -3,7 +3,7 @@ DO $$ BEGIN CREATE TYPE user_role AS ENUM ('admin','support','customer','restaur
 ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'support';
 CREATE TABLE IF NOT EXISTS users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),email text UNIQUE NOT NULL,password_hash text NOT NULL,full_name text NOT NULL,role user_role NOT NULL DEFAULT 'customer',is_active boolean NOT NULL DEFAULT true,token_version integer NOT NULL DEFAULT 0 CHECK(token_version>=0),created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer NOT NULL DEFAULT 0;
-CREATE TABLE IF NOT EXISTS businesses(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),owner_id uuid NOT NULL REFERENCES users(id),name text NOT NULL,description text NOT NULL DEFAULT '',address text NOT NULL,phone text NOT NULL DEFAULT '',status text NOT NULL DEFAULT 'pending' CHECK(status IN('pending','approved','rejected','suspended')),created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS businesses(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),owner_id uuid NOT NULL REFERENCES users(id),business_type text NOT NULL DEFAULT 'restaurant' CHECK(business_type IN ('restaurant','store')),name text NOT NULL,description text NOT NULL DEFAULT '',address text NOT NULL,phone text NOT NULL DEFAULT '',status text NOT NULL DEFAULT 'pending' CHECK(status IN('pending','approved','rejected','suspended')),created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS menu_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,name text NOT NULL,description text NOT NULL DEFAULT '',price numeric(14,2) NOT NULL CHECK(price>=0),available boolean NOT NULL DEFAULT true,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid NOT NULL REFERENCES users(id),business_id uuid NOT NULL REFERENCES businesses(id),courier_id uuid REFERENCES users(id),status text NOT NULL DEFAULT 'placed',total_amount numeric(14,2) NOT NULL CHECK(total_amount>=0),delivery_address text NOT NULL,cancelled_by uuid REFERENCES users(id),cancel_reason text NOT NULL DEFAULT '',courier_cancel_penalty_applied boolean NOT NULL DEFAULT false,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status text NOT NULL DEFAULT 'awaiting_transfer' CHECK(payment_status IN ('awaiting_transfer','submitted','paid','rejected'));
@@ -37,6 +37,7 @@ CREATE INDEX IF NOT EXISTS messages_ticket_created_idx ON support_messages(ticke
 
 CREATE INDEX IF NOT EXISTS businesses_owner_created_idx ON businesses(owner_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS businesses_status_created_idx ON businesses(status,created_at DESC);
+CREATE INDEX IF NOT EXISTS businesses_type_status_idx ON businesses(business_type,status,created_at DESC);
 CREATE INDEX IF NOT EXISTS menu_business_available_idx ON menu_items(business_id,available);
 CREATE INDEX IF NOT EXISTS ads_status_created_idx ON ads(status,created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_courier_created_idx ON orders(courier_id,created_at DESC);
