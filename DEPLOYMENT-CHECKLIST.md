@@ -5,6 +5,7 @@ This reconstruction is not approved for production replacement. The checklist be
 ## Before staging
 
 1. Provision a disposable PostgreSQL database on the same major version intended for production.
+2. Verify `npm run db:prepare` classifies an empty database as fresh, installs `db/schema.sql`, and then applies migrations 001–004. Verify a matching prior ALMAS ABI schema receives only additive migrations. Verify unknown, partial and unrelated non-empty schemas are refused before any DDL runs.
 2. Confirm the database is empty if validating `db/schema.sql`, or confirm its schema fingerprint matches the documented ALMAS ABI reconstruction 1.1.1 family before running migrations 001–004.
 3. Take a database backup and verify that the backup file is non-empty and readable before applying any migration.
 4. Install dependencies from a reviewed lockfile. A lockfile is currently absent because npm registry DNS resolution failed in the review environment; do not treat `npm install` as a reproducible build until that is resolved.
