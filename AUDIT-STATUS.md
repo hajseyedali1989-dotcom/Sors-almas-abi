@@ -1,43 +1,47 @@
 # ALMAS ABI 1.2.4 — technical release status
 
-## Current repository state
+## Repository state
 
-- This is an independent reconstruction; the unavailable original source and its production data have not been recovered.
-- Release work is on `fix/safe-database-bootstrap`, reviewed in pull request #1. The default branch `main` has not been changed by this pull request.
-- No production deployment or production data migration has been performed.
-- The supplied `blu-diamond-api-production.up.railway.app` address belongs to the live production API, not staging. The separate `BLU DIAMOND TEST` project currently has no active services in its testing environment.
+- This is an independent reconstruction. The unavailable original source and its production data have not been recovered.
+- Release work is isolated on `fix/safe-database-bootstrap`, reviewed in draft pull request #1. The default branch `main` remains unchanged by this work.
+- No production deployment or production database migration has been performed.
+- The supplied `blu-diamond-api-production.up.railway.app` address is the live production API and is not used for mutating acceptance tests.
 
-## Work in the review branch
+## Verified in GitHub Actions
 
-- Adds a guarded database preparation entry point. A completely empty schema receives `db/schema.sql`; unrelated, partial, or unsupported non-empty schemas are rejected before migration DDL is applied.
-- Adds schema classification unit tests and PostgreSQL integration coverage for fresh and supported prior schemas, including concurrent/repeated preparation.
-- Adds GitHub Actions for dependency audit, unit tests, syntax checks, HTTP smoke tests, disposable PostgreSQL integration tests, and backup/restore verification.
-- Adds and commits `package-lock.json`; CI uses `npm ci` for deterministic dependency installation.
-- The existing deployment configuration is unchanged.
+On review-branch commit `1bb81c9e45a3a105446240960a3f80fb604ba32c`, both CI and the lockfile/integration/backup workflow completed successfully:
 
-## Automated validation — passed
-
-GitHub Actions workflow run `48651251957` completed successfully on commit `e28f295925390af7752b4c70de562b44c9568b8d`:
-
-- Lockfile generation and `npm ci`: passed; the lockfile is now committed on the review branch.
-- `npm audit --omit=dev`: 0 vulnerabilities.
-- `npm test`: 54 passed, 0 failed; 2 PostgreSQL integration tests are skipped in this unit-test phase and run separately.
+- `package-lock.json` committed; `npm ci` passed.
+- `npm audit --omit=dev`: zero production dependency vulnerabilities.
+- `npm test`: 54 passed, 0 failed; two PostgreSQL integration tests run in a separate job.
 - `npm run check`: passed.
 - `npm run test:smoke`: 8 passed, 0 failed.
 - `npm run test:postgres`: 2 passed, 0 failed against disposable PostgreSQL 16.
-- Backup/restore rehearsal: passed against disposable PostgreSQL 16; a test row was dumped, restored into a separate database, and verified.
+- Backup/restore rehearsal passed against disposable PostgreSQL 16. A test record was dumped, restored into a separate database and verified.
 
-The CI workflow is being rerun against the latest lockfile-containing PR head. These automated results do not establish production readiness.
+Additional documentation commits have been pushed after that successful validation. GitHub Actions is rerunning against the newest head; the final head must also be green before merging.
+
+## Feature coverage
+
+The documented reconstruction includes role-based registration/login, customer/seller/courier/support/admin workflows, business and menu management, server-side order pricing, manual card-transfer payment review, manual refund queue, courier assignment/location updates, support tickets/private notes, ad moderation and admin reporting.
+
+Not implemented or not connected to real providers: online payment gateway, SMS/push notifications, live interactive maps, media uploads, native mobile apps, automatic seller payouts, and geographic-zone management. Seller settlement remains manual. These are not to be advertised as release-ready features.
+
+## Staging status
+
+- A separate Railway project named `BLU DIAMOND TEST` and a `testing` environment exist, but the environment currently has no active deployed services.
+- Attempting to provision the isolated PostgreSQL/API in that project was blocked by the workspace's Free-plan resource limit. No staging URL was created.
+- Do not test registration, payments, or other mutating workflows against the production API.
+- No production variables, services, database, or deployments were changed.
 
 ## Remaining release blockers
 
-1. Configure an isolated, active staging environment with its own disposable database; do not use the production API or database for acceptance tests.
-2. Complete end-to-end acceptance in staging, including registration, login, roles, orders, payments, support, and readiness checks.
-3. Rehearse the owner-approved production rollback procedure. The disposable backup/restore test is not a production rollback rehearsal.
-4. Review production secrets, environment configuration, operational support, and monitoring.
-5. Approve data migration mapping and parity checks. The unavailable original source prevents any claim of parity with the former application.
-6. Finalize real payment, messaging, map, media, currency/fees, and delivery-policy requirements before enabling those services.
+1. Obtain sufficient hosting resources or another isolated staging host, then provision a separate disposable PostgreSQL database and deploy this review branch.
+2. Complete end-to-end acceptance in staging: registration/login/logout, roles, business/menu, orders, manual payments/refunds, courier workflow, support, ads, health and readiness.
+3. Rehearse a production rollback plan with the owner. The disposable backup/restore CI rehearsal is not a production rollback rehearsal.
+4. Review production secrets, environment configuration, monitoring and operational support.
+5. Approve migration mapping and data parity. No parity with the unavailable original source/data can be claimed without evidence.
 
 ## Release decision
 
-**Not approved for production release yet.** Reproducible dependencies, automated checks, disposable PostgreSQL integration, and disposable backup/restore are verified. Real staging acceptance and a production rollback plan remain mandatory. Production remains untouched.
+**Not approved for production release yet.** Reproducible dependencies, automated tests, PostgreSQL integration and disposable backup/restore are verified on the last fully green PR head. The newest documentation commits are undergoing a fresh CI run. Real staging acceptance and a production rollback plan remain mandatory. Keep the pull request in draft and do not deploy to production until these gates and owner approval are complete.
