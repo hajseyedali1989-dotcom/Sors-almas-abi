@@ -1,31 +1,37 @@
-# ALMAS ABI 1.2.4 — Technical review status
+# ALMAS ABI 1.2.4 — technical release status
 
-## Changes prepared on branch `fix/safe-database-bootstrap` (not merged or deployed)\n\n- Added `src/prepare-db.js` and `npm run db:prepare` as the Railway pre-deploy command. It installs `db/schema.sql` only when the selected schema is completely empty, applies migrations to a schema matching the expected ALMAS ABI core fingerprint, and refuses unrelated, partial or unrecognized non-empty schemas.\n- Added isolated schema-classifier unit tests. These changes are committed only to a review branch; they have not yet been executed against PostgreSQL or deployed to Railway.\n\n## Verified in this workspace
+## Current repository state
 
-- `npm test`: 48 passed, 0 failed, 2 PostgreSQL integration tests skipped because `DATABASE_URL` is not configured. Tests include business rules, schema/source checks, migration-runner behavior with a fake client, and HTTP smoke tests using stubbed database/package adapters.
-- `npm run check`: all JavaScript syntax checks passed, including the new migration runner.
-- `npm run test:smoke`: 8 HTTP smoke tests passed.
-- Added `npm run test:postgres` for actual PostgreSQL fresh-schema and concurrent migration checks; it requires a disposable database plus explicit `ALMAS_ALLOW_DISPOSABLE_DB_TESTS=1` opt-in, and has not been run in this workspace.
-- The migration runner now discovers all four shipped migrations, including those with leading SQL comments; the prior runner incorrectly rejected migrations 002–004. It serializes runs with a 64-bit PostgreSQL advisory lock, commits each migration and its SHA-256 checksum record atomically, rolls back on failure, skips completed migrations, and rejects changed or unknown migration history.
-- JSON request parsing enforces a 1 MB byte limit, accepts only JSON objects, and malformed percent-encoded static paths return 400.
-- Role changes and account activation/deactivation increment `token_version`, revoking previously issued sessions.
-- Bootstrap administrator input validates email, display name and bcrypt UTF-8 password byte limits.
-- JWT signing and verification explicitly restrict HS256; example and repeated-character secrets are rejected.
-- Canceled orders with confirmed card-transfer payment enter a manual refund queue; a refund can only be marked complete with a recorded transfer reference.
-- Direct dependency versions are pinned to `bcryptjs 3.0.3`, `pg 8.23.1`, and `jsonwebtoken 9.0.3`.
+- The application is an independent reconstruction; the unavailable original source and its production data have not been recovered.
+- Release work is being prepared on `fix/safe-database-bootstrap` and reviewed in pull request #1. The default branch `main` has not been changed by that pull request.
+- The database preparation code and its tests have not yet been executed in this session against a real PostgreSQL server.
+- No production deployment or data migration has been performed.
 
-## Release blockers / not verified
+## Work in the review branch
 
-- `npm install --package-lock-only` was retried and failed with `EAI_AGAIN` resolving `registry.npmjs.org`; dependencies could not be installed, a lockfile could not be generated, and transitive dependency audit/runtime boot was not completed.
-- PostgreSQL client/server and Docker are unavailable in this workspace. Fresh schema installation and migrations 001–004 have not been executed against a real PostgreSQL instance.
-- The Railway `BLU DIAMOND TEST` environment was inspected and currently contains no services, volumes, or database; it cannot host staging acceptance in its present state.
-- HTTP smoke tests use stub adapters and do not substitute for real PostgreSQL integration or authentication tests.
-- No staging deployment, end-to-end test with a real database, or backup/restore rehearsal was performed. The new guarded database preparation path also remains unexecuted against a real PostgreSQL instance.
-- Existing order payment states must be reconciled against actual payment records before old in-flight orders are processed. Migrations do not mark legacy orders paid automatically.
-- Migrations are intended only for the documented ALMAS ABI reconstruction schema family, not an unknown/production schema.
-- No data import/parity comparison against the unavailable original application source was possible.
-- Online gateway, SMS/push provider, live map SDK, media upload, native mobile apps, automatic seller payouts and geographic delivery zones remain outside this build.
+- Adds a guarded database preparation entry point. A completely empty schema receives `db/schema.sql`; an unrelated, partial, or unsupported non-empty schema is rejected before migration DDL is applied.
+- Adds schema classification unit tests.
+- The migration runner discovers the four numbered SQL migrations, checksums each migration, serializes concurrent runs with an advisory lock, and records each migration in the same transaction as its SQL.
+- Adds a GitHub Actions workflow to run the Node test suite, syntax checks, HTTP smoke tests, and disposable PostgreSQL integration tests on pull requests and pushes.
+- The Railway deployment configuration is intentionally not part of this GitHub-focused change set.
 
-## Deployment decision
+## Validation evidence
 
-**Not release-approved. Do not deploy this build over production.** A reviewed dependency lockfile, real disposable PostgreSQL migration/integration tests, staging deployment, backup/restore rehearsal, data-parity review, and owner-approved rollback plan remain mandatory. Production remains untouched.
+- No test command has been executed by the current assistant session. Any earlier pass counts recorded in repository notes are historical notes and have not been independently reproduced here.
+- GitHub currently reports no workflow runs or commit status checks for the review-branch head.
+- The GitHub Actions workflow added in this branch must run successfully before the pull request is considered ready.
+- PostgreSQL integration tests use a disposable schema and require explicit opt-in with `ALMAS_ALLOW_DISPOSABLE_DB_TESTS=1`.
+
+## Release blockers
+
+1. A successful GitHub Actions run is required.
+2. A reviewed dependency lockfile and dependency vulnerability review are required.
+3. Fresh-schema installation and upgrade migrations must pass against a disposable PostgreSQL instance.
+4. The app needs an actual staging environment and end-to-end checks for authentication, role boundaries, orders, manual payments/refunds, support, courier workflows, and admin operations.
+5. Backup restoration and rollback must be rehearsed before any production data is touched.
+6. Product owner decisions are still needed for real payment gateway, messaging, map provider, media uploads, currency/fees, and operational delivery policies.
+7. Data parity with the unavailable original system cannot be claimed without source access and approved migration mappings.
+
+## Release decision
+
+**Not approved for production release.** Keep production and the default branch untouched until all automated and staging gates pass and the owner approves the release.
