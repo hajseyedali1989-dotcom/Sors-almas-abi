@@ -45,7 +45,7 @@ test('PostgreSQL integration: guarded preparation initializes a fresh schema and
     const result = await prepareDatabase(client);
     assert.equal(result.schema, 'fresh');
     assert.equal(result.discovered, 5);
-    assert.equal(result.applied, 4);
+    assert.equal(result.applied, 5);
     const tables = await client.query(`
       SELECT to_regclass('users') users,
              to_regclass('businesses') businesses,
@@ -83,6 +83,17 @@ test('PostgreSQL integration: guarded preparation upgrades a supported prior sch
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now()
       );
+      CREATE TABLE businesses (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        owner_id uuid NOT NULL REFERENCES users(id),
+        name text NOT NULL,
+        description text NOT NULL DEFAULT '',
+        address text NOT NULL,
+        phone text NOT NULL DEFAULT '',
+        status text NOT NULL DEFAULT 'pending',
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
       CREATE TABLE orders (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         customer_id uuid NOT NULL,
@@ -109,7 +120,7 @@ test('PostgreSQL integration: guarded preparation upgrades a supported prior sch
       assert.equal(first.skipped + second.skipped, 5);
 
       const history = await client.query('SELECT name, checksum FROM almas_abi_schema_migrations ORDER BY name');
-      assert.equal(history.rowCount, 4);
+      assert.equal(history.rowCount, 5);
       assert.ok(history.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum.trim())));
       const checks = await client.query(`
         SELECT to_regclass('app_settings') app_settings,
