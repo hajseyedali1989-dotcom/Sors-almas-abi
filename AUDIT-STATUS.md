@@ -1,6 +1,6 @@
 # ALMAS ABI 1.2.4 — Technical review status
 
-## Verified in this workspace
+## Changes prepared on branch `fix/safe-database-bootstrap` (not merged or deployed)\n\n- Added `src/prepare-db.js` and `npm run db:prepare` as the Railway pre-deploy command. It installs `db/schema.sql` only when the selected schema is completely empty, applies migrations to a schema matching the expected ALMAS ABI core fingerprint, and refuses unrelated, partial or unrecognized non-empty schemas.\n- Added isolated schema-classifier unit tests. These changes are committed only to a review branch; they have not yet been executed against PostgreSQL or deployed to Railway.\n\n## Verified in this workspace
 
 - `npm test`: 48 passed, 0 failed, 2 PostgreSQL integration tests skipped because `DATABASE_URL` is not configured. Tests include business rules, schema/source checks, migration-runner behavior with a fake client, and HTTP smoke tests using stubbed database/package adapters.
 - `npm run check`: all JavaScript syntax checks passed, including the new migration runner.
@@ -20,7 +20,7 @@
 - PostgreSQL client/server and Docker are unavailable in this workspace. Fresh schema installation and migrations 001–004 have not been executed against a real PostgreSQL instance.
 - The Railway `BLU DIAMOND TEST` environment was inspected and currently contains no services, volumes, or database; it cannot host staging acceptance in its present state.
 - HTTP smoke tests use stub adapters and do not substitute for real PostgreSQL integration or authentication tests.
-- No staging deployment, end-to-end test with a real database, or backup/restore rehearsal was performed.
+- No staging deployment, end-to-end test with a real database, or backup/restore rehearsal was performed. The new guarded database preparation path also remains unexecuted against a real PostgreSQL instance.
 - Existing order payment states must be reconciled against actual payment records before old in-flight orders are processed. Migrations do not mark legacy orders paid automatically.
 - Migrations are intended only for the documented ALMAS ABI reconstruction schema family, not an unknown/production schema.
 - No data import/parity comparison against the unavailable original application source was possible.
