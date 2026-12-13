@@ -1,29 +1,57 @@
-# ALMAS ABI — staging and release gate
+# ALMAS ABI — staging and release checklist
 
-This reconstruction is not approved for production replacement. The checklist below is a mandatory gate, not a claim that these steps have already passed.
+This is a release gate. Passing CI does not by itself approve production release.
 
-## Before staging
+## Repository and build
 
-1. Provision a disposable PostgreSQL database on the same major version intended for production.
-2. Confirm the database is empty if validating `db/schema.sql`, or confirm its schema fingerprint matches the documented ALMAS ABI reconstruction 1.1.1 family before running migrations 001–004.
-3. Take a database backup and verify that the backup file is non-empty and readable before applying any migration.
-4. Install dependencies from a reviewed lockfile. A lockfile is currently absent because npm registry DNS resolution failed in the review environment; do not treat `npm install` as a reproducible build until that is resolved.
-5. Confirm the migration runner discovers migrations 001–004 (including files with leading comments), records checksums atomically with each migration, and serializes concurrent runs with a 64-bit PostgreSQL advisory lock.
-6. Set a unique random `JWT_SECRET` (at least 32 bytes), `DATABASE_URL`, TLS settings as required, and bootstrap credentials. Do not enable paid SMS or an online payment gateway for this stage.
+- [x] Review work isolated in draft PR #1; `main` has not been merged or changed by this PR.
+- [x] Committed `package-lock.json`; `npm ci` passed.
+- [x] `npm audit --omit=dev` reports 0 production dependency vulnerabilities.
+- [x] `npm test`: 54 passed, 0 failed.
+- [x] `npm run check` passed.
+- [x] `npm run test:smoke`: 8 passed.
+- [x] `npm run test:postgres`: 2 passed against disposable PostgreSQL 16.
+- [x] Backup/restore rehearsal passed against a separate disposable PostgreSQL 16 database.
+- [x] Fresh CI passed on PR head `dc14c08ccdece4296b453ef488797cf64fd4dd23` (run #42); the lockfile/backup workflow also passed.
 
-## Staging verification
+## Database validation
 
-- Run `npm test`, `npm run check`, and `npm run test:smoke`.
-- Apply the schema to a fresh disposable database, then separately test migrations 001–004 against a disposable copy of a matching prior reconstruction schema.
-- Test register/login/logout, role changes and session revocation, account disable/reactivate, last-admin protection, business moderation, menu availability, order pricing, card-transfer submission/review, payment gating, courier assignment/status changes, cancellation penalty, manual refund queue, support assignment/internal notes/escalation, ads moderation, and audit records.
-- Verify ownership boundaries with at least two customers, two support agents, two sellers and two couriers.
-- Verify backup restore into a second disposable database and compare critical row counts and constraints.
-- Verify `/health` and `/ready` against the real staging service and database.
+- [x] Empty-schema initialization tested against disposable PostgreSQL.
+- [x] Migrations 001–004 tested against disposable prior reconstruction schema.
+- [x] Concurrent migration attempts serialize and repeated preparation is idempotent.
+- [x] Unrelated, partial and unsupported schemas are rejected before migration DDL.
+- [x] Applied migration checksum drift and unknown migration-history entries are rejected.
+- [x] Backup restored into a separate disposable database and a test row was verified.
+- [ ] Rehearse production rollback with an owner-approved plan.
 
-## Production gate
+## Application acceptance
 
-Production must remain untouched until all staging checks pass, data parity/migration mapping is approved, an operator has a tested rollback, and the owner explicitly approves the release. Do not run the reconstruction migrations against an unknown or existing production schema. Do not overwrite the existing Railway service source as a shortcut.
+- [ ] Provision isolated staging. The separate `BLU DIAMOND TEST` project exists but has no active deployed services; resource provisioning is currently blocked by the workspace Free-plan limit.
+- [ ] Deploy the review branch to staging with a separate disposable database. Never point staging at production data.
+- [ ] Register, login, logout, session revocation, and account disable/reactivate.
+- [ ] Role-based access and last-active-admin protection.
+- [ ] Business registration, moderation, menu and stock management.
+- [ ] Server-side order pricing, fees, commission, and order state transitions.
+- [ ] Manual transfer submission/review and payment gating.
+- [ ] Manual refund workflow for confirmed paid orders.
+- [ ] Courier assignment, location authorization, cancellation penalty.
+- [ ] Support ticket assignment, private notes, escalation, and ownership boundaries.
+- [ ] Advertisement moderation and audit trail.
+- [ ] Health/readiness checks and graceful shutdown.
+- [ ] End-to-end tests against the real staging database.
 
-## Rollback principle
+## Feature scope to confirm before launch
 
-Prefer rolling back the application image/revision first when the database schema remains backward-compatible. For any schema migration, take a pre-migration backup and rehearse restoration before production. Do not attempt ad-hoc reverse SQL for destructive data changes; restore to a separate database and validate it before switching traffic. Preserve the previous Railway deployment and database backup until post-release acceptance is complete.
+Implemented in this reconstruction: role-based accounts, business/menu, orders, manual card-transfer review, manual refunds, courier assignment/location, support tickets, ads and admin reports.
+
+Not implemented or not connected to live providers: online payment gateway, SMS/push, live interactive maps, media uploads, native mobile apps, automatic seller payout and geographic-zone management. Do not market these as available until separately implemented and tested.
+
+## Production approval
+
+- [ ] Staging acceptance signed off.
+- [ ] Data migration mapping and parity checks approved; no legacy payment is assumed paid without evidence.
+- [ ] Backup and rollback plan rehearsed.
+- [ ] Secrets and production environment variables reviewed.
+- [ ] Owner explicitly approves the production release.
+
+The supplied production API is not a staging target. Do not apply reconstruction migrations to an unknown database. Do not claim production readiness based only on unit tests or a successful build.

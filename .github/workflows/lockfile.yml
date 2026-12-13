@@ -1,0 +1,77 @@
+name: Lockfile, integration and backup verification
+
+on:
+  push:
+    branches: ["fix/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-lock:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: almas
+          POSTGRES_PASSWORD: almas_test_password
+          POSTGRES_DB: almas_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U almas -d almas_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out review branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate npm lockfile without lifecycle scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+      - name: Run unit and HTTP tests
+        run: npm test
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Run HTTP smoke tests
+        run: npm run test:smoke
+      - name: Run PostgreSQL integration tests
+        run: npm run test:postgres
+        env:
+          DATABASE_URL: postgres://almas:almas_test_password@localhost:5432/almas_test
+          ALMAS_ALLOW_DISPOSABLE_DB_TESTS: "1"
+      - name: Verify database backup and restore
+        env:
+          PGPASSWORD: almas_test_password
+          DATABASE_URL: postgres://almas:almas_test_password@localhost:5432/almas_test
+        run: |
+          npm run db:prepare
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO app_settings (key, value) VALUES ('backup_restore_probe', to_jsonb('verified'::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v /tmp:/backup postgres:16 pg_dump --format=custom --no-owner "$DATABASE_URL" --file=/backup/almas-backup.dump
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 createdb -h localhost -U almas almas_restore
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v /tmp:/backup postgres:16 pg_restore --no-owner --dbname=postgres://almas:almas_test_password@localhost:5432/almas_restore /backup/almas-backup.dump
+          test "$(docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql postgres://almas:almas_test_password@localhost:5432/almas_restore -Atc "SELECT value #>> '{}' FROM app_settings WHERE key='backup_restore_probe'")" = "verified"
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v /tmp:/backup postgres:16 pg_restore --list /backup/almas-backup.dump >/dev/null
+      - name: Commit verified lockfile
+        run: |
+          if [ -f package-lock.json ] && git ls-files --error-unmatch package-lock.json >/dev/null 2>&1 && git diff --quiet -- package-lock.json; then
+            echo "Lockfile is already tracked and current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "build: add reproducible npm dependency lockfile"
+          git push
