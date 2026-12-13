@@ -44,8 +44,8 @@ test('PostgreSQL integration: guarded preparation initializes a fresh schema and
   await withIsolatedSchema(async client => {
     const result = await prepareDatabase(client);
     assert.equal(result.schema, 'fresh');
-    assert.equal(result.discovered, 5);
-    assert.equal(result.applied, 5);
+    assert.equal(result.discovered, 6);
+    assert.equal(result.applied, 6);
     const tables = await client.query(`
       SELECT to_regclass('users') users,
              to_regclass('businesses') businesses,
@@ -115,12 +115,12 @@ test('PostgreSQL integration: guarded preparation upgrades a supported prior sch
       ]);
       assert.equal(first.schema, 'existing');
       assert.equal(second.schema, 'existing');
-      assert.equal(first.discovered, 5);
-      assert.equal(first.applied + second.applied, 5);
-      assert.equal(first.skipped + second.skipped, 5);
+      assert.equal(first.discovered, 6);
+      assert.equal(first.applied + second.applied, 6);
+      assert.equal(first.skipped + second.skipped, 6);
 
       const history = await client.query('SELECT name, checksum FROM almas_abi_schema_migrations ORDER BY name');
-      assert.equal(history.rowCount, 5);
+      assert.equal(history.rowCount, 6);
       assert.ok(history.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum.trim())));
       const checks = await client.query(`
         SELECT to_regclass('app_settings') app_settings,
