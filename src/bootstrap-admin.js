@@ -18,12 +18,12 @@ async function main() {
     throw new Error('Set BOOTSTRAP_ADMIN_EMAIL to a valid email address, BOOTSTRAP_ADMIN_NAME (1-120 characters), and BOOTSTRAP_ADMIN_PASSWORD (14-72 UTF-8 bytes).');
   }
 
-  const exists = await query('SELECT id, role FROM users WHERE lower(email)=$1', [email]);
+  const exists = await query('SELECT id, role, is_super_admin FROM users WHERE lower(email)=$1', [email]);
   if (exists.rowCount) {
-    if (exists.rows[0].role !== 'admin') {
-      throw new Error('The bootstrap email already belongs to a non-admin account. Choose a dedicated administrator email.');
+    if (exists.rows[0].role !== 'admin' || exists.rows[0].is_super_admin !== true) {
+      throw new Error('The bootstrap email already belongs to another account. Choose a dedicated email address that is not already registered.');
     }
-    console.log('Administrator account already exists; no changes made. Remove BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD from the host.');
+    console.log('Super administrator account already exists; no changes made. Remove BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD from the host.');
     return;
   }
 
