@@ -6,7 +6,7 @@ services:
     region: frankfurt
     branch: main
     buildCommand: npm ci --omit=dev
-    startCommand: npm run db:prepare && node src/server.js
+    startCommand: npm run db:prepare && npm run bootstrap:admin && node src/server.js
     healthCheckPath: /ready
     autoDeploy: true
     envVars:
@@ -14,7 +14,15 @@ services:
         value: 22
       - key: NODE_ENV
         value: production
+      - key: PGSSL
+        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: BOOTSTRAP_ADMIN_PHONE
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_ADMIN_NAME
+        value: مدیر سامانه
