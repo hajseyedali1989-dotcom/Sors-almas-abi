@@ -68,6 +68,21 @@ test('JSON API bodies must be valid JSON objects', async () => {
   assert.equal(malformed.status, 400);
 });
 
+test('administrator login requires a valid dedicated email identity', async () => {
+  const invalid = await fetch(base + '/api/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'not-an-email', password: 'a-very-long-test-password' }),
+  });
+  assert.equal(invalid.status, 400);
+  const missing = await fetch(base + '/api/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@example.com' }),
+  });
+  assert.equal(missing.status, 400);
+});
+
 test('oversized API bodies and malformed encoded paths are rejected', async () => {
   const oversized = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload: 'x'.repeat(1_000_010) }) });
   assert.equal(oversized.status, 413);
