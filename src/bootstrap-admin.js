@@ -4,7 +4,7 @@ import { hashPassword } from './security.js';
 const rawEmail = process.env.BOOTSTRAP_ADMIN_EMAIL;
 const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
 const name = (process.env.BOOTSTRAP_ADMIN_NAME || 'مدیر سامانه').trim();
-const validEmail = value => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 async function main() {
   // One-time bootstrap. Remove the email and password variables after creation.
