@@ -74,6 +74,7 @@ test('all shipped migrations are discoverable, including files with leading SQL 
     '004_manual_refunds.sql',
     '005_business_types.sql',
     '006_phone_login.sql',
+    '007_admin_email_auth.sql',
   ]);
   assert.ok(migrations.every(item => item.body.startsWith('--') === false));
   assert.ok(migrations.every(item => item.body.length > 0));
