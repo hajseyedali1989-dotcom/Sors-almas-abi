@@ -12,6 +12,7 @@ const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8
 const rateBuckets = new Map();
 function rateLimit(key, limit, windowMs) { const now=Date.now(); const entry=rateBuckets.get(key); if(!entry || now-entry.start>=windowMs){rateBuckets.set(key,{start:now,count:1}); if(rateBuckets.size>10000){for(const [k,v] of rateBuckets)if(now-v.start>windowMs)rateBuckets.delete(k);} return true;} entry.count++; return entry.count<=limit; }
 function validEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);}
+function normalizeIranianPhone(value){const raw=String(value??'').replace(/[\s()-]/g,'');const normalized=raw.startsWith('+98')?'0'+raw.slice(3):raw.startsWith('0098')?'0'+raw.slice(4):raw;return /^09\d{9}$/.test(normalized)?normalized:null;}
 const ticketAccess = canAccessTicket;
 const json = (res, status, body) => { res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); res.end(JSON.stringify(body)); };
 const fail = (res, status, message) => json(res,status,{error:message});
