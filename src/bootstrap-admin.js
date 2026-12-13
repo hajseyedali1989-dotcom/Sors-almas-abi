@@ -29,7 +29,7 @@ async function main() {
 
   const hash = await hashPassword(password);
   const result = await query(
-    "INSERT INTO users(phone,email,password_hash,full_name,role) VALUES(NULL,$1,$2,$3,'admin') RETURNING id,email,role",
+    "INSERT INTO users(phone,email,password_hash,full_name,role,is_super_admin,admin_permissions) VALUES(NULL,$1,$2,$3,'admin',true,'[\"dashboard\",\"orders\",\"sellers\",\"support\",\"finance\",\"ads\",\"settings\",\"staff\"]'::jsonb) RETURNING id,email,role",
     [email, hash, name],
   );
   console.log(`Bootstrap administrator created for ${result.rows[0].email}. Remove BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD from the host now.`);
