@@ -7,10 +7,6 @@ DO $$ BEGIN
   END IF;
 END $$;
 UPDATE users
-SET is_super_admin=true,
-    admin_permissions='["dashboard","orders","sellers","support","finance","ads","settings","staff"]'::jsonb
-WHERE role='admin' AND email IS NOT NULL AND phone IS NULL;
-UPDATE users
 SET admin_permissions='["dashboard","orders","sellers","support","finance","ads","settings"]'::jsonb
 WHERE role='admin' AND is_super_admin=false AND admin_permissions='[]'::jsonb;
 COMMIT;
