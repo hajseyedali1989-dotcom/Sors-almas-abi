@@ -83,6 +83,15 @@ test('administrator login requires a valid dedicated email identity', async () =
   assert.equal(missing.status, 400);
 });
 
+test('delegated administrator login requires username and password', async () => {
+  const missing = await fetch(base + '/api/admin/team-login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'operator1' }),
+  });
+  assert.equal(missing.status, 400);
+});
+
 test('oversized API bodies and malformed encoded paths are rejected', async () => {
   const oversized = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payload: 'x'.repeat(1_000_010) }) });
   assert.equal(oversized.status, 413);
