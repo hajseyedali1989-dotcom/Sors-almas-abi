@@ -24,3 +24,9 @@ test('JWT configuration rejects the published example placeholder and repeated-c
   assert.match(sec, /replace-this-with-at-least-32-random-characters/);
   assert.match(sec, /\\1\{31,\}/);
 });
+
+test('bootstrap refuses to create a second main administrator', async () => {
+  const bootstrap = await readFile(new URL('../src/bootstrap-admin.js', import.meta.url), 'utf8');
+  assert.match(bootstrap, /SELECT id, email FROM users WHERE is_super_admin=true/);
+  assert.match(bootstrap, /Bootstrap cannot create a second main administrator/);
+});
