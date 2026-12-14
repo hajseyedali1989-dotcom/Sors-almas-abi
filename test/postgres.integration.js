@@ -44,8 +44,8 @@ test('PostgreSQL integration: guarded preparation initializes a fresh schema and
   await withIsolatedSchema(async client => {
     const result = await prepareDatabase(client);
     assert.equal(result.schema, 'fresh');
-    assert.equal(result.discovered, 9);
-    assert.equal(result.applied, 9);
+    assert.equal(result.discovered, 10);
+    assert.equal(result.applied, 10);
     const tables = await client.query(`
       SELECT to_regclass('users') users,
              to_regclass('businesses') businesses,
@@ -60,7 +60,8 @@ test('PostgreSQL integration: guarded preparation initializes a fresh schema and
              to_regclass('support_tickets') support_tickets,
              to_regclass('support_messages') support_messages,
              to_regclass('audit_logs') audit_logs,
-             to_regclass('almas_abi_schema_migrations') migration_history
+             to_regclass('almas_abi_schema_migrations') migration_history,
+             to_regclass('users_single_super_admin_unique') single_super_admin_index
     `);
     assert.ok(Object.values(tables.rows[0]).every(Boolean));
   });
@@ -117,16 +118,18 @@ test('PostgreSQL integration: guarded preparation upgrades a supported prior sch
       ]);
       assert.equal(first.schema, 'existing');
       assert.equal(second.schema, 'existing');
-      assert.equal(first.discovered, 9);
-      assert.equal(first.applied + second.applied, 9);
-      assert.equal(first.skipped + second.skipped, 9);
+      assert.equal(first.discovered, 10);
+      assert.equal(first.applied + second.applied, 10);
+      assert.equal(first.skipped + second.skipped, 10);
 
       const history = await client.query('SELECT name, checksum FROM almas_abi_schema_migrations ORDER BY name');
-      assert.equal(history.rowCount, 9);
+      assert.equal(history.rowCount, 10);
       assert.ok(history.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum.trim())));
       const legacyAdmin = await client.query("SELECT is_super_admin, username FROM users WHERE email='legacy-admin@example.test'");
       assert.equal(legacyAdmin.rows[0].is_super_admin, false);
       assert.equal(legacyAdmin.rows[0].username, null);
+      const singleAdminIndex = await client.query("SELECT to_regclass('users_single_super_admin_unique') AS index_name");
+      assert.equal(singleAdminIndex.rows[0].index_name, 'users_single_super_admin_unique');
       const checks = await client.query(`
         SELECT to_regclass('app_settings') app_settings,
                to_regclass('payment_submissions') payment_submissions,
