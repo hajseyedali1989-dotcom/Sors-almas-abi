@@ -44,8 +44,8 @@ test('PostgreSQL integration: guarded preparation initializes a fresh schema and
   await withIsolatedSchema(async client => {
     const result = await prepareDatabase(client);
     assert.equal(result.schema, 'fresh');
-    assert.equal(result.discovered, 8);
-    assert.equal(result.applied, 8);
+    assert.equal(result.discovered, 9);
+    assert.equal(result.applied, 9);
     const tables = await client.query(`
       SELECT to_regclass('users') users,
              to_regclass('businesses') businesses,
@@ -106,6 +106,8 @@ test('PostgreSQL integration: guarded preparation upgrades a supported prior sch
       );
     `);
 
+    await client.query("INSERT INTO users(email,password_hash,full_name,role) VALUES('legacy-admin@example.test','hash','Legacy admin','admin')");
+
     const secondClient = await pool.connect();
     try {
       await secondClient.query(`SET search_path TO "${schema}", public`);
@@ -115,13 +117,16 @@ test('PostgreSQL integration: guarded preparation upgrades a supported prior sch
       ]);
       assert.equal(first.schema, 'existing');
       assert.equal(second.schema, 'existing');
-      assert.equal(first.discovered, 8);
-      assert.equal(first.applied + second.applied, 8);
-      assert.equal(first.skipped + second.skipped, 8);
+      assert.equal(first.discovered, 9);
+      assert.equal(first.applied + second.applied, 9);
+      assert.equal(first.skipped + second.skipped, 9);
 
       const history = await client.query('SELECT name, checksum FROM almas_abi_schema_migrations ORDER BY name');
-      assert.equal(history.rowCount, 8);
+      assert.equal(history.rowCount, 9);
       assert.ok(history.rows.every(row => /^[a-f0-9]{64}$/.test(row.checksum.trim())));
+      const legacyAdmin = await client.query("SELECT is_super_admin, username FROM users WHERE email='legacy-admin@example.test'");
+      assert.equal(legacyAdmin.rows[0].is_super_admin, false);
+      assert.equal(legacyAdmin.rows[0].username, null);
       const checks = await client.query(`
         SELECT to_regclass('app_settings') app_settings,
                to_regclass('payment_submissions') payment_submissions,
