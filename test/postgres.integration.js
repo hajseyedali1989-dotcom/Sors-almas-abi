@@ -130,6 +130,11 @@ test('PostgreSQL integration: guarded preparation upgrades a supported prior sch
       assert.equal(legacyAdmin.rows[0].username, null);
       const singleAdminIndex = await client.query("SELECT to_regclass('users_single_super_admin_unique') AS index_name");
       assert.equal(singleAdminIndex.rows[0].index_name, 'users_single_super_admin_unique');
+      await client.query("INSERT INTO users(phone,email,password_hash,full_name,role,is_super_admin) VALUES(NULL,'main-admin@example.test','hash','Main admin','admin',true)");
+      await assert.rejects(
+        () => client.query("INSERT INTO users(phone,email,password_hash,full_name,role,is_super_admin) VALUES(NULL,'second-admin@example.test','hash','Second admin','admin',true)"),
+        error => error.code === '23505',
+      );
       const checks = await client.query(`
         SELECT to_regclass('app_settings') app_settings,
                to_regclass('payment_submissions') payment_submissions,
