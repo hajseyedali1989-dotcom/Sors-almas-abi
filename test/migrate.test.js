@@ -77,6 +77,7 @@ test('all shipped migrations are discoverable, including files with leading SQL 
     '007_admin_email_auth.sql',
     '008_admin_team_permissions.sql',
     '009_explicit_super_admin_only.sql',
+    '010_single_super_admin.sql',
   ]);
   assert.ok(migrations.every(item => item.body.startsWith('--') === false));
   assert.ok(migrations.every(item => item.body.length > 0));

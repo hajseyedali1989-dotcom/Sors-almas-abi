@@ -18,6 +18,15 @@ async function main() {
     throw new Error('Set BOOTSTRAP_ADMIN_EMAIL to a valid email address, BOOTSTRAP_ADMIN_NAME (1-120 characters), and BOOTSTRAP_ADMIN_PASSWORD (14-72 UTF-8 bytes).');
   }
 
+  const currentSuperAdmin = await query('SELECT id, email FROM users WHERE is_super_admin=true ORDER BY created_at LIMIT 1');
+  if (currentSuperAdmin.rowCount) {
+    if (String(currentSuperAdmin.rows[0].email || '').toLowerCase() !== email) {
+      throw new Error('A main administrator already exists. Bootstrap cannot create a second main administrator.');
+    }
+    console.log('Super administrator account already exists; no changes made. Remove BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD from the host.');
+    return;
+  }
+
   const exists = await query('SELECT id, role, is_super_admin FROM users WHERE lower(email)=$1', [email]);
   if (exists.rowCount) {
     if (exists.rows[0].role !== 'admin' || exists.rows[0].is_super_admin !== true) {
