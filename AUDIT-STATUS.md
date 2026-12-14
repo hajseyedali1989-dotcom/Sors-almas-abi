@@ -1,47 +1,58 @@
-# ALMAS ABI 1.2.4 — technical release status
+# وضعیت فنی انتشار الماس آبی
 
-## Repository state
+آخرین بازبینی: ۱۴ دسامبر ۲۰۲۶
 
-- This is an independent reconstruction. The unavailable original source and its production data have not been recovered.
-- Release work is isolated on `fix/safe-database-bootstrap`, reviewed in draft pull request #1. The default branch `main` remains unchanged by this work.
-- No production deployment or production database migration has been performed.
-- The supplied `blu-diamond-api-production.up.railway.app` address is the live production API and is not used for mutating acceptance tests.
+## وضعیت مخزن و CI
 
-## Verified in GitHub Actions
+- شاخه اصلی: `main`
+- آخرین commit اصلی: `c97614ee23689a54a0726ae73bf7de2d56fc54a9`
+- PRهای امنیت مدیر اصلی و راهنمای عملیات ادغام شده‌اند.
+- اجرای CI روی commit اصلی: run `49208854841`، شماره ۱۶۱، وضعیت `success`.
+- نصب وابستگی‌ها با lockfile موفق؛ `npm audit --omit=dev`: صفر آسیب‌پذیری در وابستگی‌های تولید.
+- آزمون واحد و HTTP: ۶۱ آزمون، ۵۹ موفق، صفر ناموفق (۲ مورد skip).
+- آزمون smoke: ۱۰ موفق، صفر ناموفق.
+- آزمون یکپارچه PostgreSQL 16: دو موفق، صفر ناموفق.
+- بررسی syntax جاوااسکریپت موفق.
 
-On review-branch commit `dc14c08ccdece4296b453ef488797cf64fd4dd23`, the latest CI run #42 and the lockfile/integration/backup workflow both completed successfully:
+این نتایج تست خودکار در محیط موقت CI هستند؛ جایگزین آزمون پذیرش روی سرویس میزبانی‌شده یا بررسی امنیت مستقل نیستند.
 
-- `package-lock.json` committed; `npm ci` passed.
-- `npm audit --omit=dev`: zero production dependency vulnerabilities.
-- `npm test`: 54 passed, 0 failed; two PostgreSQL integration tests run in a separate job.
-- `npm run check`: passed.
-- `npm run test:smoke`: 8 passed, 0 failed.
-- `npm run test:postgres`: 2 passed, 0 failed against disposable PostgreSQL 16.
-- Backup/restore rehearsal passed against disposable PostgreSQL 16. A test record was dumped, restored into a separate database and verified.
+## آنچه در نسخه فعلی وجود دارد
 
-The exact latest PR head has a green CI run: locked dependency installation, production dependency audit, unit/HTTP tests, syntax checks, smoke tests and PostgreSQL integration all passed. The lockfile workflow also passed its disposable backup/restore verification.
+- ورود مشتری با شماره موبایل ایران و رمز عبور؛ بدون OTP/SMS.
+- ورود مدیر اصلی با ایمیل و رمز؛ ساخت مدیر اصلی از مسیر bootstrap و محدودیت دیتابیس برای جلوگیری از مدیر اصلی دوم.
+- ساخت و مدیریت مدیران منتخب توسط مدیر اصلی با دسترسی‌های محدود.
+- نقش‌های مشتری، فروشنده، پیک، پشتیبانی و مدیریت.
+- ثبت رستوران/فروشگاه، مدیریت منو و کالا، سفارش با محاسبه سمت سرور.
+- پرداخت کارت‌به‌کارت با بررسی دستی، لغو و صف بازپرداخت دستی.
+- تخصیص پیک و ثبت آخرین موقعیت، تیکت پشتیبانی، تبلیغات و گزارش مدیریتی.
 
-## Feature coverage
+## وضعیت میزبانی و انتشار
 
-The documented reconstruction includes role-based registration/login, customer/seller/courier/support/admin workflows, business and menu management, server-side order pricing, manual card-transfer payment review, manual refund queue, courier assignment/location updates, support tickets/private notes, ad moderation and admin reporting.
+- GitHub فقط سورس و تاریخچه کد را نگه می‌دارد؛ خودش میزبان اجرای اپلیکیشن یا پایگاه داده نیست.
+- در حال حاضر سرویس آنلاین تازه‌ای برای نسخه main تأیید نشده است.
+- Railway قبلی فعال نیست و برای انتشار جدید استفاده نمی‌شود.
+- Blueprint مربوط به Render در مخزن موجود است، اما سرویس Render هنوز ایجاد/متصل و deploy نشده است.
+- دیتابیس تازه و مستقل برای نسخه انتشار ایجاد و متصل نشده است. پروژه قبلی Neon با مانع دسترسی منطقه‌ای مواجه شده و نباید دور زده شود.
+- هیچ مهاجرت یا تغییری روی دیتابیس قدیمی production انجام نشده است.
+- مدیر اصلی اولیه هنوز روی میزبان جدید bootstrap نشده است.
 
-Not implemented or not connected to real providers: online payment gateway, SMS/push notifications, live interactive maps, media uploads, native mobile apps, automatic seller payouts, and geographic-zone management. Seller settlement remains manual. These are not to be advertised as release-ready features.
+## موانع باقی‌مانده تا انتشار عمومی
 
-## Staging status
+1. اتصال مالک به میزبان منتخب و ایجاد سرویس وب از مخزن GitHub.
+2. ایجاد PostgreSQL تازه و مستقل در منطقه/ارائه‌دهنده‌ای که دسترسی قانونی و عملی دارد؛ تنظیم TLS و رشته اتصال در Secret Manager میزبان.
+3. تنظیم امن ایمیل و رمز مدیر اصلی اولیه و حذف متغیرهای bootstrap بلافاصله پس از ساخت حساب.
+4. deploy نسخه و تأیید واقعی `/health` و `/ready`.
+5. آزمون end-to-end در محیط staging برای مشتری، فروشنده، سفارش، پرداخت دستی، لغو/بازپرداخت، پیک، پشتیبانی و نقش‌های مدیریتی.
+6. فعال‌سازی بکاپ زمان‌بندی‌شده و اجرای یک بازیابی آزمایشی مستقل؛ CI فعلی فقط تست PostgreSQL موقت را اجرا کرده و بکاپ production وجود ندارد.
+7. تعیین سیاست حریم خصوصی، شرایط استفاده، اطلاعات پشتیبانی، هزینه ارسال، کمیسیون و فرآیند رسیدگی مالی.
+8. پایش خطاها، هشدارها، طرح بازگشت نسخه و تأیید مالک پیش از دریافت سفارش واقعی.
 
-- A separate Railway project named `BLU DIAMOND TEST` and a `testing` environment exist, but the environment currently has no active deployed services.
-- Attempting to provision the isolated PostgreSQL/API in that project was blocked by the workspace's Free-plan resource limit. No staging URL was created.
-- Do not test registration, payments, or other mutating workflows against the production API.
-- No production variables, services, database, or deployments were changed.
+## قابلیت‌هایی که نباید فعلاً آماده/فعال معرفی شوند
 
-## Remaining release blockers
+درگاه بانکی آنلاین، OTP/SMS و push، نقشه زنده و محدوده جغرافیایی، آپلود رسانه، تسویه خودکار فروشندگان، اپلیکیشن native و عملیات کامل لجستیکی هنوز پیاده‌سازی یا به ارائه‌دهنده واقعی متصل نشده‌اند. پرداخت فعلی دستی است و تسویه فروشنده خودکار نیست.
 
-1. Obtain sufficient hosting resources or another isolated staging host, then provision a separate disposable PostgreSQL database and deploy this review branch.
-2. Complete end-to-end acceptance in staging: registration/login/logout, roles, business/menu, orders, manual payments/refunds, courier workflow, support, ads, health and readiness.
-3. Rehearse a production rollback plan with the owner. The disposable backup/restore CI rehearsal is not a production rollback rehearsal.
-4. Review production secrets, environment configuration, monitoring and operational support.
-5. Approve migration mapping and data parity. No parity with the unavailable original source/data can be claimed without evidence.
+## تصمیم انتشار
 
-## Release decision
+**وضعیت: نسخه کد در main و CI سبز؛ انتشار عمومی هنوز انجام نشده و مجاز/آماده اعلام نمی‌شود.**
 
-**Not approved for production release yet.** Reproducible dependencies, automated tests, PostgreSQL integration and disposable backup/restore are verified on the latest green PR head. Real staging acceptance and a production rollback plan remain mandatory. Keep the pull request in draft and do not deploy to production until these gates and owner approval are complete.
+تا وقتی میزبان و دیتابیس مستقل راه‌اندازی، آزمون staging و بازیابی بکاپ انجام، و تنظیمات عملیاتی و حقوقی تأیید نشده‌اند، از دریافت سفارش واقعی یا معرفی سامانه به‌عنوان سرویس production خودداری شود.
